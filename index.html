@@ -69,6 +69,7 @@ button{cursor:pointer}
 fieldset{border:0;margin:0;padding:0}
 legend,.lab{font-weight:600;font-size:14px;margin-bottom:8px;padding:0}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
+.disrow{display:flex;gap:6px;margin-top:8px}.disrow input{flex:1;min-width:0;font:inherit;font-size:16px;padding:8px 10px;border:1.5px solid var(--line);border-radius:10px;background:var(--card);color:inherit}.chip.on{background:var(--tom);border-color:var(--tom);color:#fff}
 .chip{border:1.5px solid var(--line);background:var(--card);border-radius:999px;padding:8px 12px;font-size:14px;min-height:40px}
 .chip[aria-pressed=true]{background:var(--g);border-color:var(--g);color:#fff}
 .chip.pan[aria-pressed=true]{background:var(--g2);color:var(--ink);border-color:var(--g)}
@@ -111,7 +112,8 @@ input[type=range]{width:100%;accent-color:var(--tom)}
   <label class="tog"><input type="checkbox" id="preferMB"> Privilégier les recettes publiées (Manger Bouger, Ville de Paris, Demotivateur)</label>
   <label class="tog"><input type="checkbox" id="allowVar"> Accepter les produits « à vérifier en rayon »</label>
   <fieldset><legend>Allergies et intolérances</legend><div class="chips" id="alg"></div></fieldset>
-  <fieldset><legend>Je n'aime pas</legend><div class="chips" id="dis"></div></fieldset>
+  <fieldset><legend>Poisson et viandes</legend><div id="prefs"></div></fieldset>
+  <fieldset><legend>Je n'aime pas</legend><div class="chips" id="dis"></div><div id="disx"></div></fieldset>
   <fieldset><legend>Déjà dans mes placards</legend><div class="chips" id="pantry"></div></fieldset>
 </aside>
 
@@ -188,12 +190,15 @@ details.how p{font-size:14px;margin:6px 0 0}
 .li{display:grid;grid-template-columns:22px 1fr auto;gap:6px;align-items:start;padding:3px 0}
 .li input{width:18px;height:18px;margin:2px 0 0;accent-color:var(--g)}
 .li.done span{text-decoration:line-through;color:var(--mute)}
+.li .drv{min-height:30px;padding:4px 8px;font-size:12px;margin-left:6px;white-space:nowrap}.tk .dset{margin:2px 0 6px;padding:6px 8px;border-radius:8px;background:var(--g2)}.tk .dset details summary{cursor:pointer;margin-top:4px}.tk .dset input{font:inherit;font-size:13px;width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:inherit}
+.li:has(.drv){grid-template-columns:22px 1fr auto auto}
 .li em{font-style:normal;color:var(--mute);font-size:12px;display:block}
 .num{text-align:right;white-space:nowrap}
 .tot{display:flex;justify-content:space-between;font-weight:700;font-size:17px;padding:2px 0}
 .tl{display:flex;justify-content:space-between;padding:2px 0}
 .tk .note{font-size:12px;color:var(--mute);margin:6px 0 0;font-family:Archivo,sans-serif}
 .tk .acts{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap;font-family:Archivo,sans-serif}
+.tk details.sc{margin-top:12px;font-family:Archivo,sans-serif;font-size:13px}.tk details.sc summary{cursor:pointer;font-weight:600}.tk details.sc input{font:inherit;padding:6px 8px;border:1px solid var(--line,#ccc);border-radius:8px;width:100%;max-width:260px;background:transparent;color:inherit}.tk details.sc ol{padding-left:18px;margin:10px 0 0}.tk details.sc li{margin:4px 0}
 .cmp{margin-top:18px;font-family:Archivo,sans-serif}
 .cmp h3{font-size:16px;font-weight:800;margin-bottom:8px}
 .br{display:grid;grid-template-columns:minmax(0,150px) 1fr 82px;gap:8px;align-items:center;font-size:13px;padding:3px 0}
@@ -202,6 +207,7 @@ details.how p{font-size:14px;margin:6px 0 0}
 .br.sel{font-weight:700}.br.sel .bar i{background:var(--tom)}
 .br.na .bar i{background:transparent}
 </style>
+<datalist id="inglist"></datalist>
 <section class="tk" id="ticket" aria-label="Liste de courses"></section>
 </div></main>
 
@@ -304,12 +310,23 @@ superu:{n:'Super U Fargues-St-Hilaire',km:3.5,src:'Que Choisir : panier 358,82 �
 interY:{n:'Intermarché Yvrac',km:3,src:'Que Choisir : panier 371,27 €',f:QC(371.27)},
 carS:{n:'Carrefour Contact Sallebœuf',km:3.5,src:'Que Choisir : panier 398,44 €',f:QC(398.44)},
 gfrais:{n:'Grand Frais Montussan',km:2.5,src:'Estimation (enseigne non suivie par les comparateurs)',f:[.92,1.03,1.04,1.06,null]}};
+// Drives : page d'accueil par défaut ; l'adresse de recherche exacte est apprise auprès de l'utilisateur (S.dq).
+const DRV={leclE:{n:'Leclerc Drive',home:'https://www.leclercdrive.fr/'},leclA:{n:'Leclerc Drive',home:'https://www.leclercdrive.fr/'},superu:{n:'Courses U',home:'https://www.coursesu.com/'},interY:{n:'Intermarché Drive',home:'https://www.intermarche.com/'},carS:{n:'Carrefour Drive',home:'https://www.carrefour.fr/'}};
+const dname=id=>I[id][0].replace(/\s*\(.*?\)\s*/g,' ').trim().toLowerCase();
 // Disponibilité par magasin : 'no' absent, 'var' à vérifier en rayon ; non listé = présent.
 const AV={gfrais:{ppois:'no',psec:'var',maq:'var',farine:'var',colin:'no',hv:'no',epi:'no',broc:'no',poel:'no',thon:'var',sard:'var',pbris:'var',ppiz:'var',pmie:'var',bouil:'var',huile:'var',lentc:'var'},
 lidl:{lentc:'var',psec:'var',panais:'var'},aldi:{lentc:'var',coco:'var',psec:'var',panais:'var',boulg:'var'},carS:{abrisec:'var',ricotta:'var',chevref:'var',panais:'var',boulg:'var',prun:'var',tofu:'var',lentc:'var',tort:'var',feta:'var',navet:'var',pdouce:'var',psec:'var',maq:'var',radis:'var'}};
 const NP={lidl:{tofu:180},aldi:{tofu:230}};
 const ALG={gluten:{n:'Gluten',ids:['pates','semoule','pain','pmie','farine','boulg','tort','pbris','ppiz']},lactose:{n:'Produits laitiers',ids:['lait','creme','rape','feta','mozza','yao','ricotta','chevref','fblanc']},oeuf:{n:'Œufs',ids:['oeuf']},poisson:{n:'Poisson',ids:['colin','thon','sard','maq']},soja:{n:'Soja',ids:['tofu']},porc:{n:'Porc',ids:['jamb','sauc','lard']}};
 const DIS={champ:{n:'Champignons',ids:['champ']},poiv:{n:'Poivrons',ids:['poiv']},chou:{n:'Choux',ids:['chou','choufl']},endi:{n:'Endives',ids:['endi']},butt:{n:'Courge',ids:['butt']},aub:{n:'Aubergine',ids:['aub']},coco:{n:'Lait de coco',ids:['coco']},lent:{n:'Lentilles',ids:['lentc','lentv']},pchi:{n:'Pois chiches',ids:['pchi']},prun:{n:'Fruits secs (pruneaux, abricots)',ids:['prun','abrisec']},panais:{n:'Panais',ids:['panais','navet']},epi:{n:'Épinards',ids:['epi']}};
+const FISH={maigre:['colin','thon'],gras:['sard','maq']};
+const FISHN={tous:'Maigre et gras',maigre:'Poisson maigre seulement',gras:'Poisson gras seulement',aucun:'Pas de poisson'};
+const MEAT={vol:{n:'Volaille',ids:['cuis','filp']},boeuf:{n:'Bœuf',ids:['boeuf']},porc:{n:'Porc et charcuterie',ids:['jamb','sauc','lard']}};
+const norm=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[’']/g,' ').trim();
+const sing=w=>w.replace(/(x|s)$/,'');
+function findIng(q){q=norm(q);if(q.length<3)return[];const qs=q.split(/\s+/).map(sing);
+  return Object.keys(I).filter(k=>{const nm=norm(I[k][0].replace(/\(.*?\)/g,''));const ws=nm.split(/[\s,]+/).map(sing);
+    return nm.includes(q)||qs.every(x=>ws.some(w=>w.startsWith(x)))})}
 let EX=new Set();
 const EQ={plaque:'Plaques',four:'Four',micro:'Micro-ondes',airfryer:'Airfryer',mixeur:'Mixeur',auto:'Autocuiseur'};
 const PROT={leg:'Légumineuses',pois:'Poisson',poisg:'Poisson gras',vol:'Volaille',rouge:'Viande rouge',charc:'Porc, charcuterie',oeuf:'Œufs',lait:'Fromage'};
@@ -451,9 +468,9 @@ const PANTRY=['huile','epices','bouil','ail','oig','riz','pates','semoule','lent
 const VEG={car:1,oig:1,courg:1,poir:1,poiv:1,champ:1,butt:1,epi:1,hv:1,broc:1,poel:1,tomp:1,endi:1,choufl:1,chou:1,navet:1,pdouce:1,aub:1,tomf:1,conc:1,radis:1,ppois:1,panais:1};
 const PERISH={cuis:3,filp:3,boeuf:4,sauc:2,sal:1,tofu:1,mozza:1,champ:1,endi:1,tomf:1,fraise:2,radis:1,conc:1};
 const K='menus-malins.pompignac.v2';
-const DEF={stores:['lidl','leclA','superu'],mode:'multi',seuil:4,eq:['plaque','four','micro','mixeur'],ad:2,en:1,budget:50,tmax:45,diet:'omni',dessert:true,pantry:['huile','epices','bouil'],prices:{},seed:1,locks:{},ban:{},week:null,checked:{}};
+const DEF={stores:['lidl','leclA','superu'],mode:'multi',seuil:4,eq:['plaque','four','micro','mixeur'],ad:2,en:1,budget:50,tmax:45,diet:'omni',dessert:true,pantry:['huile','epices','bouil'],prices:{},seed:1,locks:{},ban:{},week:null,checked:{},drive:false,dq:{}};
 let S;try{S=Object.assign({},DEF,JSON.parse(localStorage.getItem(K))||{})}catch(e){S=Object.assign({},DEF)}
-S.stores=S.stores.filter(k=>ST[k]);S.sp=S.sp||{};S.av=S.av||{};S.allowVar=!!S.allowVar;S.hist=S.hist||[];S.mois=S.mois||null;S.alg=S.alg||[];S.dis=S.dis||[];if(S.preferMB==null)S.preferMB=true;let PST=S.stores[0]||'leclA';
+S.stores=S.stores.filter(k=>ST[k]);S.sp=S.sp||{};S.av=S.av||{};S.allowVar=!!S.allowVar;S.hist=S.hist||[];S.mois=S.mois||null;S.alg=S.alg||[];S.dis=S.dis||[];S.disx=S.disx||[];S.fish=S.fish||'tous';S.meat=S.meat||Object.keys(MEAT);if(S.preferMB==null)S.preferMB=true;let PST=S.stores[0]||'leclA';
 const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}};
 const F=()=>S.ad+0.6*S.en;
 const pr=id=>S.prices[id]!=null?S.prices[id]:I[id][4];
@@ -571,7 +588,7 @@ const dishSvg=(id,sz,cls)=>`<svg class="${cls}" viewBox="0 0 100 100" width="${s
 
 const curM=()=>S.mois||(new Date().getMonth()+1);
 const inS=k=>!SEAS[k]||SEAS[k].includes(curM());
-function applySeason(){const m=curM();EX=new Set([...S.alg.flatMap(g=>ALG[g]?ALG[g].ids:[]),...S.dis.flatMap(k=>DIS[k]?DIS[k].ids:[])]);
+function applySeason(){const m=curM();EX=new Set([...S.alg.flatMap(g=>ALG[g]?ALG[g].ids:[]),...S.dis.flatMap(k=>DIS[k]?DIS[k].ids:[]),...S.disx.filter(k=>I[k]),...(S.fish==='aucun'?[...FISH.maigre,...FISH.gras]:S.fish==='maigre'?FISH.gras:S.fish==='gras'?FISH.maigre:[]),...Object.keys(MEAT).filter(m=>!S.meat.includes(m)).flatMap(m=>MEAT[m].ids)]);
   R.forEach(r=>{r.i0=r.i0||Object.assign({},r.i);r.sub=[];r.off=false;const i={};
     for(const k in r.i0){let id=k,q=r.i0[k];
       if(!inS(k)){if((r.key||[]).includes(k)){r.off=true}else{let a=ALT[k],g=0;while(a&&!inS(a[0])&&g<3){const b=ALT[a[0]];a=b?[b[0],a[1]*b[1]]:null;g++}
@@ -595,7 +612,7 @@ function qc(q){const tot={};let multi=0;for(const st of S.stores)tot[st]=0;
 function pen(w){const c={},sf={};w.forEach(id=>{const r=RB[id];c[r.p]=(c[r.p]||0)+1;sf[r.f]=(sf[r.f]||0)+1});
   const n=k=>c[k]||0;let p=0;
   if(S.diet==='veg'){if(n('leg')<3)p+=(3-n('leg'))*3;if(n('oeuf')>3)p+=(n('oeuf')-3)*2.5;if(n('lait')>2)p+=(n('lait')-2)*2}
-  else{const fish=n('pois')+n('poisg');if(fish<2)p+=(2-fish)*3;if(n('poisg')<1)p+=1.5;if(fish>3)p+=(fish-3)*2;
+  else{const fish=n('pois')+n('poisg'),ft=S.fish==='aucun'?0:2;if(fish<ft)p+=(ft-fish)*3;if(n('poisg')<1&&(S.fish==='tous'||S.fish==='gras'))p+=1.5;if(fish>3)p+=(fish-3)*2;
     if(n('leg')<2)p+=(2-n('leg'))*3;const mr=S.diet==='flex'?1:2;if(n('rouge')>mr)p+=(n('rouge')-mr)*4;
     if(n('charc')>1)p+=(n('charc')-1)*4;if(n('oeuf')>2)p+=(n('oeuf')-2)*2.5;if(n('vol')>2)p+=(n('vol')-2)*2;if(n('lait')>2)p+=(n('lait')-2)*2;
     if(S.diet==='flex'){const m=n('rouge')+n('vol')+n('charc');if(m>2)p+=(m-2)*4}}
@@ -659,6 +676,11 @@ const vegG=r=>{let g=0;for(const k in r.i){if(VEG[k])g+=r.i[k];if(k==='sal')g+=r
 const chipsStores=()=>Object.entries(ST).map(([k,s])=>`<button class="chip" data-store="${k}" aria-pressed="${S.stores.includes(k)}" title="${s.src}">${s.n}${s.km?` <span style="opacity:.7">· ${s.km} km</span>`:''}</button>`).join('');
 const chipsEq=()=>Object.entries(EQ).map(([k,n])=>`<button class="chip" data-eq="${k}" aria-pressed="${S.eq.includes(k)}">${n}</button>`).join('');
 const chipsAlg=()=>Object.entries(ALG).map(([k,g])=>`<button class="chip" data-alg="${k}" aria-pressed="${S.alg.includes(k)}">${g.n}</button>`).join('');
+const prefsUI=()=>`<div class="prefx"><p class="wl">Poisson :</p><div class="chips">${Object.entries(FISHN).map(([k,v])=>`<button class="chip" data-fish="${k}" aria-pressed="${S.fish===k}">${v}</button>`).join('')}</div>
+  <p class="wl" style="margin-top:12px">Viandes acceptées :</p><div class="chips">${Object.entries(MEAT).map(([k,g])=>`<button class="chip" data-meat="${k}" aria-pressed="${S.meat.includes(k)}">${g.n}</button>`).join('')}</div>
+  ${S.diet==='veg'?'<p class="small">Régime végétarien : ni viande ni poisson, quels que soient ces choix.</p>':''}</div>`;
+const disxUI=()=>`<div class="disbox"><div class="disrow"><input class="disin" list="inglist" placeholder="Ajouter un ingrédient (ex. : courgette)" autocomplete="off" enterkeyhint="done" aria-label="Ingrédient que tu n'aimes pas"><button class="btn sec" data-disadd="1">Ajouter</button></div>
+  ${S.disx.length?`<div class="chips" style="margin-top:8px">${S.disx.filter(k=>I[k]).map(k=>`<button class="chip on" data-undis="${k}" aria-label="Retirer ${I[k][0]}">${I[k][0]} ✕</button>`).join('')}</div>`:''}<p class="small dismsg" aria-live="polite"></p></div>`;
 const chipsDis=()=>Object.entries(DIS).map(([k,g])=>`<button class="chip" data-dis="${k}" aria-pressed="${S.dis.includes(k)}">${g.n}</button>`).join('');
 function wizRender(){const st=WIZ,el=$('#wz'),f=F();if(st<0)return;
   const steps=[
@@ -670,7 +692,8 @@ function wizRender(){const st=WIZ,el=$('#wz'),f=F();if(st<0)return;
    <div class="wbud"><b>${eur(S.budget)}</b><span>pour la semaine, soit ${eur(S.budget/(7*f))} par dîner et par adulte</span></div>
    <input type="range" min="15" max="200" step="1" value="${Math.min(200,S.budget)}" data-f="budget" aria-label="Budget de la semaine">`,
   `<h2>Tes goûts et ta cuisine</h2><p class="wl">Allergies ou intolérances : les recettes concernées sont écartées.</p><div class="chips">${chipsAlg()}</div>
-   <p class="wl" style="margin-top:16px">Ce que tu n'aimes pas :</p><div class="chips">${chipsDis()}</div>
+   <p class="wl" style="margin-top:16px">Ce que tu n'aimes pas :</p><div class="chips">${chipsDis()}</div>${disxUI()}
+   <div style="margin-top:16px">${prefsUI()}</div>
    <p class="wl" style="margin-top:16px">Ton équipement :</p><div class="chips">${chipsEq()}</div>
    <div class="wrow"><label class="field"><span class="lab">Régime</span><select data-f="diet"><option value="omni"${S.diet==='omni'?' selected':''}>Omnivore</option><option value="flex"${S.diet==='flex'?' selected':''}>Flexitarien</option><option value="veg"${S.diet==='veg'?' selected':''}>Végétarien</option></select></label>
    <label class="field"><span class="lab">Temps maxi le soir</span><select data-f="tmax">${[20,30,45,60].map(v=>`<option value="${v}"${S.tmax===v?' selected':''}>${v===60?'1 h':v+' min'}</option>`).join('')}</select></label></div>`];
@@ -679,9 +702,10 @@ function wizRender(){const st=WIZ,el=$('#wz'),f=F();if(st<0)return;
 function openWiz(){WIZ=0;$('#ov2').hidden=false;document.body.style.overflow='hidden';wizRender()}
 function closeWiz(){WIZ=-1;S.onboarded=true;$('#ov2').hidden=true;document.body.style.overflow='';redo();window.scrollTo&&window.scrollTo(0,0)}
 function controls(){
+  const dl=$('#inglist');if(dl&&!dl.children.length)dl.innerHTML=Object.keys(I).map(k=>`<option value="${I[k][0].replace(/\s*\(.*?\)/g,'')}">`).join('');
   $('#stores').innerHTML=chipsStores();
   $('#eq').innerHTML=chipsEq();
-  $('#alg').innerHTML=chipsAlg();$('#dis').innerHTML=chipsDis();
+  $('#alg').innerHTML=chipsAlg();$('#dis').innerHTML=chipsDis();$('#disx').innerHTML=disxUI();$('#prefs').innerHTML=prefsUI();
   $('#pantry').innerHTML=PANTRY.map(k=>`<button class="chip pan" data-pan="${k}" aria-pressed="${S.pantry.includes(k)}">${I[k][0]}</button>`).join('');
   document.querySelectorAll('#mode button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===S.mode));
   $('#seuil').value=S.seuil;$('#ad').textContent=S.ad;$('#en').textContent=S.en;$('#budget').value=S.budget;$('#budgetR').value=Math.min(200,S.budget);
@@ -707,7 +731,7 @@ function render(){controls();
   const avgV=Math.round(w.reduce((a,id)=>a+vegG(RB[id]),0)/7);
   const rows=S.diet==='veg'?[
     ['Légumineuses',n('leg'),'3 soirs ou plus',n('leg')>=3],['Œufs',n('oeuf'),'3 soirs maxi',n('oeuf')<=3],['Plats au fromage',n('lait'),'2 maxi',n('lait')<=2]]:[
-    ['Poisson',n('pois')+n('poisg'),'2 par semaine',n('pois')+n('poisg')>=2],['dont poisson gras',n('poisg'),'1 par semaine',n('poisg')>=1],
+    ...(S.fish==='aucun'?[['Poisson',0,'exclu par tes choix (repère PNNS : 2 par semaine, dont 1 gras)',false]]:[['Poisson',n('pois')+n('poisg'),'2 par semaine'+(S.fish==='tous'?'':' ('+FISHN[S.fish].toLowerCase()+')'),n('pois')+n('poisg')>=2]].concat(S.fish==='maigre'?[]:[['dont poisson gras',n('poisg'),'1 par semaine',n('poisg')>=1]])),
     ['Légumineuses',n('leg'),'2 soirs ou plus',n('leg')>=2],['Viande rouge',n('rouge'),S.diet==='flex'?'1 maxi':'2 maxi',n('rouge')<=(S.diet==='flex'?1:2)],
     ['Porc, charcuterie',n('charc'),'1 maxi',n('charc')<=1],['Volaille',n('vol'),'2 maxi',n('vol')<=2],['Œufs',n('oeuf'),'2 soirs maxi',n('oeuf')<=2]];
   const avgF=S.dessert?Math.round(DES.reduce((a,x)=>a+(x[0]==='yao'?0:x[1]),0)/7):0;const avgFV=Math.round((avgV+avgF)/10)*10;
@@ -725,8 +749,10 @@ function render(){controls();
   let h=`<h2>TICKET PRÉVISIONNEL</h2><p class="c" style="font-size:14px;color:var(--ink)"><b>7 dîners pour ${eur(P.tot)}</b> chez ${P.set.map(x=>ST[x].n).join(' + ')||'—'}</p><p class="c">${DAYS[0]} → ${DAYS[6]} · ${S.ad} adulte${S.ad>1?'s':''}${S.en?` + ${S.en} enfant${S.en>1?'s':''}`:''}</p><hr class="sep">`;
   for(const st of P.set){const ls=P.lines.filter(l=>l.st===st);const sub=ls.reduce((a,l)=>a+l.cost,0);
     h+=`<div class="shop"><span>${ST[st].n.toUpperCase()}</span><span>${eur(sub)}</span></div>`;
+    if(S.drive)h+=DRV[st]?`<div class="dset"><span class="small">${S.dq[st]?'Recherche directe sur '+DRV[st].n+' activée.':'Le bouton « Chercher » copie le produit et ouvre '+DRV[st].n+' : colle-le dans la recherche.'}</span>
+      <details><summary class="small">${S.dq[st]?'Modifier':'Ouvrir directement la recherche'}</summary><p class="small">Sur ${DRV[st].n}, choisis ton magasin, cherche le mot <b>lait</b>, copie l'adresse de la page de résultats et colle-la ici.</p><input id="dq-${st}" inputmode="url" placeholder="https://…lait…" value="${S.dq[st]?S.dq[st].replace('{q}','lait'):''}"></details></div>`:`<div class="dset"><span class="small">Pas de drive pour ce magasin : ces articles s'achètent sur place.</span></div>`;
     for(const cat of CATS){const lc=ls.filter(l=>I[l.id][5]===cat);if(!lc.length)continue;h+=`<div class="cat">${CATN[cat]}</div>`;
-      h+=lc.map(l=>{const k=st+':'+l.id,done=!!S.checked[k];return `<label class="li${done?' done':''}"><input type="checkbox" data-chk="${k}"${done?' checked':''}><span>${NP[st]&&NP[st][l.id]?Math.ceil(l.q/NP[st][l.id]-1e-6):l.n} × ${I[l.id][0]}<em>${NP[st]&&NP[st][l.id]?NP[st][l.id]+' g':I[l.id][1]} · besoin ${fq(l.q,I[l.id][3])}${NP[st]&&NP[st][l.id]?' · format propre à ce magasin, prix estimé':''}${avs(l.id,st)==='var'?' · <b style="color:var(--warn)">à vérifier en rayon</b>':''}</em></span><span class="num">${eur(l.cost)}</span></label>`}).join('')}}
+      h+=lc.map(l=>{const k=st+':'+l.id,done=!!S.checked[k];return `<label class="li${done?' done':''}"><input type="checkbox" data-chk="${k}"${done?' checked':''}><span>${NP[st]&&NP[st][l.id]?Math.ceil(l.q/NP[st][l.id]-1e-6):l.n} × ${I[l.id][0]}<em>${NP[st]&&NP[st][l.id]?NP[st][l.id]+' g':I[l.id][1]} · besoin ${fq(l.q,I[l.id][3])}${NP[st]&&NP[st][l.id]?' · format propre à ce magasin, prix estimé':''}${avs(l.id,st)==='var'?' · <b style="color:var(--warn)">à vérifier en rayon</b>':''}</em></span><span class="num">${eur(l.cost)}</span>${S.drive&&DRV[st]?`<button class="mini drv" data-drv="${st}|${l.id}" aria-label="Chercher ${I[l.id][0]} sur ${DRV[st].n}">Chercher</button>`:''}</label>`}).join('')}}
   const pan=Object.keys(q).filter(k=>S.pantry.includes(k));
   h+=`<hr class="sep"><div class="tot"><span>TOTAL</span><span>${eur(P.tot)}</span></div><div class="tl"><span>Budget</span><span>${eur(S.budget)}</span></div>
   <div class="tl" style="color:var(--${P.tot<=S.budget?'ok':'tom'})"><span>${P.tot<=S.budget?'Reste':'Dépassement'}</span><span>${eur(Math.abs(S.budget-P.tot))}</span></div>
@@ -735,7 +761,13 @@ function render(){controls();
   if(left.length)h+=`<p class="note">Il restera au placard pour la semaine suivante : ${left.map(x=>`${I[x.l.id][0].toLowerCase()} (${fq(x.r,I[x.l.id][3])})`).join(', ')}.</p>`;
   if(pan.length)h+=`<p class="note">Pris dans tes placards : ${pan.map(k=>`${I[k][0].toLowerCase()} (${fq(q[k],I[k][3])})`).join(', ')}.</p>`;
   if(P.tot>S.budget)h+=`<p class="note" style="color:var(--tom)">Pour revenir sous le budget : passe en mode deux magasins, ajoute un hard-discount, ou coche riz, pâtes et lentilles si tu en as déjà.</p>`;
-  h+=`<div class="acts"><button class="btn" id="copy">Copier la liste</button><button class="btn sec" id="uncheck">Tout décocher</button></div><p class="note" id="cmsg" aria-live="polite"></p>`;
+  h+=`<div class="acts"><button class="btn${S.drive?'':' sec'}" id="drvmode" aria-pressed="${!!S.drive}">${S.drive?'Mode drive activé':'Mode drive'}</button><button class="btn" id="share">Envoyer vers Notes</button><button class="btn sec" id="copy">Copier la liste</button><button class="btn sec" id="uncheck">Tout décocher</button></div>
+  <details class="sc"><summary>Ajout direct à une note partagée (Raccourcis)</summary>
+  <p class="note">Une fois le raccourci créé (mode d'emploi ci-dessous), ce bouton ajoute la liste au bas de ta note partagée, sans passer par la feuille de partage.</p>
+  <label class="small" for="scname">Nom du raccourci</label> <input id="scname" value="${S.scName||'Courses vers note'}" autocomplete="off">
+  <div class="acts"><button class="btn" id="scrun">Ajouter à la note partagée</button></div>
+  <ol class="small"><li>Sur l'iPhone, ouvre l'app <b>Raccourcis</b> et crée un raccourci nommé exactement comme ci-dessus.</li><li>Dans les réglages du raccourci (ⓘ), active <b>Afficher dans la feuille de partage</b> et choisis <b>Texte</b> comme entrée.</li><li>Ajoute l'action <b>Ajouter à la note</b> (app Notes), choisis ta note partagée et mets <b>Entrée du raccourci</b> comme texte.</li><li>Enregistre. Au premier lancement, autorise Raccourcis à ouvrir la note.</li></ol></details>
+  <p class="note" id="cmsg" aria-live="polite"></p>`;
   const mx=Math.max(...P.all.filter(a=>a.tot!=null).map(a=>a.tot));
   h+=`<div class="cmp"><h3>Le même panier dans chaque magasin du secteur</h3>${P.all.slice().sort((a,b)=>(a.tot??1e9)-(b.tot??1e9)).map(a=>`<div class="br${S.stores.includes(a.st)?' sel':''}${a.tot==null?' na':''}"><span>${ST[a.st].n}${Object.keys(S.sp[a.st]||{}).length?' ✓':''}</span><span class="bar"><i style="width:${a.tot==null?0:Math.round(a.tot/mx*100)}%"></i></span><span class="num">${a.tot==null?a.miss+' manquant'+(a.miss>1?'s':''):eur(a.tot)}</span></div>`).join('')}
   <p class="note">Écart de 14 % entre le Leclerc de Sainte-Eulalie et le Carrefour Contact de Sallebœuf. ✓ : magasin avec des prix relevés. Grand Frais n'a pas de rayon surgelés : utile en complément pour les fruits et légumes.</p></div>`;
@@ -748,6 +780,7 @@ function render(){controls();
   <div class="kpi"><b>${P.set.length||0}</b><span>${P.set.map(s=>ST[s].n).join(' + ')||'magasin'}</span></div>`;
   prices();save()}
 let LAST=null;
+const noteText=()=>{const d=new Date();return `🛒 Courses semaine du ${d.toLocaleDateString('fr-FR',{day:'numeric',month:'long'})}\n`+LAST.text.replace(/^Courses : [^\n]*\n/,'Total estimé : '+eur(LAST.tot)+'\n')+'\n'};
 function prices(){if(!ST[PST])PST=Object.keys(ST)[0];const o=S.sp[PST]||{};const n=Object.keys(o).length;
   $('#psel').innerHTML=Object.entries(ST).map(([k,v])=>`<option value="${k}"${k===PST?' selected':''}>${v.n} (${Object.keys(S.sp[k]||{}).length} relevés)</option>`).join('');
   $('#pinfo').textContent=n?`${n} prix relevés sur ${Object.keys(I).length} pour ${ST[PST].n} ; les autres sont estimés (${ST[PST].src}).`:`Aucun prix relevé pour ${ST[PST].n} : tous les prix sont estimés (${ST[PST].src}).`;
@@ -774,6 +807,12 @@ function closeRec(){$('#ov').hidden=true;OPEN=-1;if(LASTF&&LASTF.focus)LASTF.foc
 $('#ov').addEventListener('click',e=>{if(e.target.id==='ov'||e.target.id==='mx')closeRec();else if(e.target.id==='mp')rec((OPEN+6)%7);else if(e.target.id==='mnx')rec((OPEN+1)%7)});
 document.addEventListener('keydown',e=>{if(OPEN<0)return;if(e.key==='Escape')closeRec();else if(e.key==='ArrowRight')rec((OPEN+1)%7);else if(e.key==='ArrowLeft')rec((OPEN+6)%7)});
 let WIZ=-1;
+function addDis(box){const inp=box.querySelector('.disin'),msg=box.querySelector('.dismsg'),v=inp.value.trim();if(!v)return;
+  const ids=findIng(v),nw=ids.filter(k=>!S.disx.includes(k));
+  if(!ids.length){msg.textContent=`« ${v} » n'apparaît dans aucune recette de l'appli : rien à écarter.`;return}
+  S.disx.push(...nw);S.locks={};redo();
+  const m2=document.querySelectorAll('.dismsg');m2.forEach(m=>m.textContent=nw.length?`Écarté : ${nw.map(k=>I[k][0]).join(', ')}.`:'Déjà écarté.')}
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.classList&&e.target.classList.contains('disin')){e.preventDefault();addDis(e.target.closest('.disbox'))}});
 const redo=()=>{if(WIZ>=0){save();wizRender();return}S.ban={};applySeason();optimize();fitBudget();render()};
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const ds=b.dataset;
   if(ds.store){const i=S.stores.indexOf(ds.store);i<0?S.stores.push(ds.store):S.stores.splice(i,1);redo()}
@@ -781,6 +820,10 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
   else if(ds.pan){const i=S.pantry.indexOf(ds.pan);i<0?S.pantry.push(ds.pan):S.pantry.splice(i,1);redo()}
   else if(ds.m){S.mode=ds.m;redo()}
   else if(ds.alg){const i=S.alg.indexOf(ds.alg);i<0?S.alg.push(ds.alg):S.alg.splice(i,1);S.locks={};redo()}
+  else if(ds.fish){S.fish=ds.fish;S.locks={};redo()}
+  else if(ds.meat){const i=S.meat.indexOf(ds.meat);i<0?S.meat.push(ds.meat):S.meat.splice(i,1);S.locks={};redo()}
+  else if(ds.undis){S.disx=S.disx.filter(k=>k!==ds.undis);S.locks={};redo()}
+  else if(ds.disadd){addDis(b.closest('.disbox'))}
   else if(ds.dis){const i=S.dis.indexOf(ds.dis);i<0?S.dis.push(ds.dis):S.dis.splice(i,1);S.locks={};redo()}
   else if(b.id==='wNext'){if(WIZ<2){WIZ++;wizRender();$('#ov2').scrollTop=0}else closeWiz()}
   else if(b.id==='wPrev'){WIZ=Math.max(0,WIZ-1);wizRender()}
@@ -794,9 +837,20 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
   else if(b.id==='nextw'){if(S.week){S.hist=[S.week.slice()].concat(S.hist).slice(0,3)}S.locks={};S.checked={};S.seed++;redo();window.scrollTo({top:0,behavior:'smooth'})}
   else if(b.id==='uncheck'){S.checked={};render()}
   else if(b.id==='preset'){delete S.sp[PST];delete S.av[PST];redo()}
+  else if(b.id==='drvmode'){S.drive=!S.drive;render();if(S.drive){const t=$('#ticket');t&&t.scrollIntoView({behavior:'smooth'})}}
+  else if(ds.drv){const [st,id]=ds.drv.split('|'),q=dname(id),m=$('#cmsg'),tpl=S.dq[st];
+    if(tpl){window.open(tpl.replace('{q}',encodeURIComponent(q)),'_blank','noopener')}
+    else{const go=()=>window.open(DRV[st].home,'_blank','noopener');try{navigator.clipboard.writeText(q).then(()=>{m.textContent=`« ${q} » copié : colle-le dans la recherche de ${DRV[st].n}.`},()=>{m.textContent=`Cherche « ${q} » sur ${DRV[st].n}.`})}catch(e){m.textContent=`Cherche « ${q} » sur ${DRV[st].n}.`}go()}}
+  else if(b.id==='share'&&LAST){const m=$('#cmsg');if(navigator.share){navigator.share({title:'Courses de la semaine',text:noteText()}).then(()=>m.textContent='Liste envoyée.',er=>{if(er&&er.name!=='AbortError')m.textContent='Partage impossible ici : utilise « Copier la liste ».'})}else{navigator.clipboard.writeText(noteText()).then(()=>m.textContent='Partage non disponible sur ce navigateur : liste copiée, colle-la dans ta note.',()=>m.textContent='Partage non disponible : sélectionne la liste à la main.')}}
+  else if(b.id==='scrun'&&LAST){const n=($('#scname').value||'').trim()||'Courses vers note';S.scName=n;save();location.href='shortcuts://run-shortcut?name='+encodeURIComponent(n)+'&input=text&text='+encodeURIComponent(noteText())}
   else if(b.id==='copy'&&LAST){const m=$('#cmsg');navigator.clipboard.writeText(LAST.text).then(()=>m.textContent='Liste copiée dans le presse-papiers.',()=>m.textContent='Copie refusée par le navigateur : sélectionnez la liste à la main.')}});
 document.addEventListener('input',e=>{const t=e.target;if(t.dataset.f==='budget'&&WIZ>=0){S.budget=+t.value;const b=$('.wbud b');if(b){b.textContent=eur(S.budget);b.nextElementSibling.textContent='pour la semaine, soit '+eur(S.budget/(7*F()))+' par dîner et par adulte'}}});
 document.addEventListener('change',e=>{const t=e.target;
+  if(t.id&&t.id.startsWith('dq-')){const st=t.id.slice(3),v=t.value.trim(),m=$('#cmsg');
+    if(!v){delete S.dq[st];save();render();return}
+    const i=v.toLowerCase().lastIndexOf('lait');
+    if(!/^https:\/\//.test(v)||i<0){m.textContent="Adresse non reconnue : elle doit commencer par https:// et contenir le mot « lait » recherché.";return}
+    S.dq[st]=v.slice(0,i)+'{q}'+v.slice(i+4);save();render();$('#cmsg').textContent='Recherche directe enregistrée pour '+DRV[st].n+'.';return}
   if(t.dataset.f){const k=t.dataset.f;S[k]=k==='diet'?t.value:+t.value;redo();return}
   if(t.dataset.chk){S.checked[t.dataset.chk]=t.checked;t.closest('.li').classList.toggle('done',t.checked);save()}
   else if(t.dataset.price){const v=parseFloat(t.value);if(v>=0){(S.sp[PST]=S.sp[PST]||{})[t.dataset.price]={p:v,d:new Date().toLocaleDateString('fr-FR')}}redo()}
